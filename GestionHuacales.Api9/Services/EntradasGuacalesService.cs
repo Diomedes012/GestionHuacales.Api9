@@ -119,6 +119,7 @@ public class EntradasGuacalesService(IDbContextFactory<Contexto> factory)
     {
         await using var contexto = await factory.CreateDbContextAsync();
         return await contexto.EntradasGuacales
+            .Include(e => e.EntradaHuacalDetalle)
             .Where(criterio)
             .AsNoTracking()
             .ToListAsync();

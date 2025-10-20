@@ -13,22 +13,56 @@ public class EntradasHuacalesController (EntradasGuacalesService entradasGuacale
 {
     // GET: api/<EntradasHuacalesController>
     [HttpGet]
-    public async Task<EntradasHuacalesDTO[]> Get()
+    public async Task<ActionResult<EntradasHuacalesDTO[]>> Get()
     {
-        return await entradasGuacalesService.Listar(h => true);
+        var lista = await entradasGuacalesService.Listar(h => true);
+
+        return Ok(lista.Select(e => new EntradasHuacalesDTO
+        {
+            NombreCliente = e.NombreCliente,
+            Huacales = e.EntradaHuacalDetalle.Select(d => new EntradasHuacalesDetalleDTO
+            {
+                TipoId = d.TipoId,
+                Cantidad = d.Cantidad,
+                Precio = d.Precio
+            }).ToArray()
+        }).ToArray());
     }
 
     // GET api/<EntradasHuacalesController>/5
     [HttpGet("{id}")]
-    public string Get(int id)
+    public async Task<ActionResult<EntradasHuacalesDTO>> Get(int id)
     {
-        return "value";
+        var entrada = await entradasGuacalesService.Buscar(id);
+
+        if (entrada == null)
+        {
+            return NotFound($"No se encontró una entrada de huacales con Id: {id}");
+        }
+
+        var entradaDTO = new EntradasHuacalesDTO
+        {
+            NombreCliente = entrada.NombreCliente,
+            Huacales = entrada.EntradaHuacalDetalle.Select(d => new EntradasHuacalesDetalleDTO
+            {
+                TipoId = d.TipoId,
+                Cantidad = d.Cantidad,
+                Precio = d.Precio
+            }).ToArray()
+        };
+
+        return Ok(entradaDTO);
     }
 
     // POST api/<EntradasHuacalesController>
     [HttpPost]
-    public async Task Post([FromBody] EntradasHuacalesDTO entradaHuacal)
+    public async Task<IActionResult> Post([FromBody] EntradasHuacalesDTO entradaHuacal)
     {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(ModelState);
+        }
+
         var entrada = new EntradasHuacales
         {
             Fecha = DateTime.Now,
@@ -38,20 +72,73 @@ public class EntradasHuacalesController (EntradasGuacalesService entradasGuacale
                 TipoId = h.TipoId,
                 Cantidad = h.Cantidad,
                 Precio = h.Precio
-            } ).ToArray()
+            }).ToArray()
         };
-        await entradasGuacalesService.Guardar(entrada);
+        var guardado = await entradasGuacalesService.Guardar(entrada);
+
+        if (!guardado)
+        {
+            return StatusCode(500, "Error al intentar guardar la entrada de huacales.");
+        }
+
+        return NoContent();
     }
 
     // PUT api/<EntradasHuacalesController>/5
     [HttpPut("{id}")]
-    public void Put(int id, [FromBody] string value)
+    public async Task<IActionResult> Put(int id, [FromBody] EntradasHuacalesDTO entradaHuacal)
     {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(ModelState);
+        }
+
+        var entradaExistente = await entradasGuacalesService.Buscar(id);
+        if (entradaExistente == null)
+        {
+            return NotFound($"No se encontró una entrada de huacales con Id: {id} para actualizar.");
+        }
+
+        var entrada = new EntradasHuacales
+        {
+            IdEntrada = id,
+            Fecha = entradaExistente.Fecha,
+            NombreCliente = entradaHuacal.NombreCliente,
+            EntradaHuacalDetalle = entradaHuacal.Huacales.Select(h => new EntradasHuacalesDetalle
+            {
+                IdEntrada = id,
+                TipoId = h.TipoId,
+                Cantidad = h.Cantidad,
+                Precio = h.Precio
+            }).ToArray()
+        };
+
+        var modificado = await entradasGuacalesService.Guardar(entrada);
+
+        if (!modificado)
+        {
+            return StatusCode(500, "Error al intentar modificar la entrada de huacales.");
+        }
+
+        return NoContent();
     }
 
     // DELETE api/<EntradasHuacalesController>/5
     [HttpDelete("{id}")]
-    public void Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
+        var eliminado = await entradasGuacalesService.Eliminar(id);
+
+        if (!eliminado)
+        {
+            var existe = await entradasGuacalesService.Buscar(id);
+            if (existe == null)
+            {
+                return NotFound($"No se encontró una entrada de huacales con Id: {id} para eliminar.");
+            }
+            return StatusCode(500, "Error al intentar eliminar la entrada de huacales.");
+        }
+
+        return NoContent();
     }
 }

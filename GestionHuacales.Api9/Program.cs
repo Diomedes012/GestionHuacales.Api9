@@ -13,6 +13,17 @@ namespace GestionHuacales.Api9
             var builder = WebApplication.CreateBuilder(args);
             var ConnectionString = builder.Configuration.GetConnectionString("ConStr");
 
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy(name: "AllowFrontend",
+                    policy =>
+                    {
+                        policy.AllowAnyOrigin()
+                              .AllowAnyHeader()
+                              .AllowAnyMethod();
+                    });
+            });
+
             builder.Services.AddDbContextFactory<Contexto>(option => option.UseSqlite(ConnectionString));
             builder.Services.AddScoped<EntradasGuacalesService>();
             builder.Services.AddScoped<TiposHuacalesService>();
@@ -32,10 +43,25 @@ namespace GestionHuacales.Api9
             {
                 app.MapOpenApi();
                 app.UseSwagger();
-                app.UseSwaggerUI();
+                app.UseSwaggerUI(c =>
+                {
+                    c.SwaggerEndpoint("/swagger/v1/swagger.json", "GestionHuacales API V1");
+                    c.RoutePrefix = string.Empty;
+                });
+            }
+            else
+            {
+                app.UseSwagger();
+                app.UseSwaggerUI(c =>
+                {
+                    c.SwaggerEndpoint("/swagger/v1/swagger.json", "GestionHuacales API V1");
+                    c.RoutePrefix = string.Empty;
+                });
             }
 
             app.UseHttpsRedirection();
+
+            app.UseCors("AllowFrontend");
 
             app.UseAuthorization();
 
